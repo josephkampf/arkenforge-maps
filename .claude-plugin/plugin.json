@@ -1,0 +1,10 @@
+{
+  "name": "arkenforge-maps",
+  "version": "1.2.0",
+  "description": "Build native, editable Arkenforge Master's Toolkit maps from your own Arkenforge asset library.",
+  "author": { "name": "josephkampf" },
+  "homepage": "https://github.com/josephkampf/arkenforge-maps",
+  "repository": "https://github.com/josephkampf/arkenforge-maps",
+  "license": "MIT",
+  "keywords": ["arkenforge", "battlemap", "ttrpg", "dnd", "maps"]
+}

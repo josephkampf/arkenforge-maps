@@ -1,0 +1,11 @@
+{
+  "name": "arkenforge-maps",
+  "owner": { "name": "josephkampf" },
+  "plugins": [
+    {
+      "name": "arkenforge-maps",
+      "source": "./",
+      "description": "Build native, editable Arkenforge Master's Toolkit maps from your own Arkenforge asset library."
+    }
+  ]
+}

@@ -122,7 +122,7 @@ m.preview("/tmp/p.png"); m.save()
   give most trees, bushes and tents a black, ~45%-opaque copy ~1.25× larger on the terrain
   layer (190–255 of them per forest map). It lifts canopies off the ground. Use it on trees,
   bushes, tents and huts; place ground textures first (shadows must sit above them).
-- **Sound zones** — `sound(path, x, y, radius=squares, falloff=None (2×radius), volume=1.0,
+- **Sound zones** (verified in Arkenforge) — `sound(path, x, y, radius=squares, falloff=None (2×radius), volume=1.0,
   level=0|[levels], hours=None|(from, to))`. Find presets with `find.py <terms> --kind sound`
   (Arkencore ships ~970). Sounds are per level: like the pack maps, pass every level where
   it should be heard. Typical settings from the pack maps: torch r1.3–2.2 / falloff 2–6 at

@@ -594,7 +594,7 @@ class MapBuilder:
         return not self._blocked(x, y, r)
 
     # ---- preview --------------------------------------------------------------
-    def preview(self, out, px_per_square=24, pad=2):
+    def preview(self, out, px_per_square=24, pad=2, sounds=True):
         """Rough top-down render from the real asset thumbnails, to agree a layout
         before opening Arkenforge. Brightness/saturation are approximated; hue is not."""
         from io import BytesIO
@@ -675,7 +675,7 @@ class MapBuilder:
             im = im.rotate(-i["rot"], expand=True)
             cx, cy = P(i["x"], i["y"])
             img.alpha_composite(im, (int(cx - im.width / 2), int(cy - im.height / 2)))
-        for i in [i for i in items if "sound" in i]:     # sound zones: GM-only rings
+        for i in [i for i in items if "sound" in i and sounds]:     # sound zones: GM-only rings
             cx, cy = P(i["x"], i["y"])
             for rr, a_ in ((i["r"], 200), (i["f"], 90)):
                 R_ = rr * px_per_square

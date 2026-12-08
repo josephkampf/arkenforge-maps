@@ -25,13 +25,21 @@ TEMPLATE = os.path.join(paths.TEMPLATES, "campfire")      # .rwmap/.rwmeta saved
 UNITS_PER_SQUARE = 2.56
 PX_PER_UNIT = 100.0
 
-_CAT = None
-def catalog():
-    global _CAT
+_CAT = _SND = None
+def _load():
+    global _CAT, _SND
     if _CAT is None:
-        _CAT = {r["path"]: r for r in map(json.loads, open(paths.catalog_file()))
-                if not r.get("skip") and not r.get("error")}
-    return _CAT
+        recs = [r for r in map(json.loads, open(paths.catalog_file())) if not r.get("skip") and not r.get("error")]
+        _CAT = {r["path"]: r for r in recs if r.get("kind") != "sound"}
+        _SND = {r["path"]: r for r in recs if r.get("kind") == "sound"}
+
+def catalog():
+    """Placeable assets (objects, lines, textures): path -> record."""
+    _load(); return _CAT
+
+def sounds():
+    """Sound zone presets for MapBuilder.sound(): path -> record."""
+    _load(); return _SND
 
 
 TEMPLATES = {                      # kind -> map Arkenforge saved with exactly one such tile
@@ -40,8 +48,33 @@ TEMPLATES = {                      # kind -> map Arkenforge saved with exactly o
     "ground": os.path.join(paths.TEMPLATES, "ground.rwmap"),     # ArkenTilePresetTileable
     "blur":   os.path.join(paths.TEMPLATES, "blur.rwmap"),       # Level Test: campfire L0, tree L1, blur L1
 }
+
+
+def pack_template(cls_part):
+    """A tile kind we have no saved template for (e.g. sound zones) is cloned from a map
+    that ships with the user's own packs. Nothing is copied into this repo: the map is
+    read from the local install each time. The chosen file is cached in the catalog home."""
+    cache = os.path.join(paths.home_dir(), "pack-templates.json")
+    known = json.load(open(cache)) if os.path.exists(cache) else {}
+    if known.get(cls_part) and os.path.exists(known[cls_part]): return known[cls_part]
+    import glob
+    maps = sorted(glob.glob(os.path.join(paths.data_dir(), "Packs", "*", "Maps", "**", "*.rwmap"), recursive=True),
+                  key=os.path.getsize)
+    for f in maps:
+        try: r = nrbfw.read(f)
+        except Exception: continue
+        if any(isinstance(o, Obj) and cls_part in o.cls.name for o in r.objects.values()):
+            known[cls_part] = f
+            os.makedirs(os.path.dirname(cache), exist_ok=True)
+            json.dump(known, open(cache, "w"), indent=1)
+            return f
+    raise FileNotFoundError(f"no map in your packs contains a {cls_part} tile to copy from "
+                            "(the Essentials pack's maps have them)")
+
+
 GROUND_SCALE_PER_SQUARE = 8.0      # tileable quad is 32 px: scale 40 = 5 squares (verified)
 BASE = "ArkenTilePresetBase+"
+PACK_TEMPLATE_CLASS = {"sound": "ArkenTilePresetAmbiencePreset"}   # kind -> tile class, see pack_template()
 
 
 class _Proto:
@@ -131,7 +164,8 @@ class MapBuilder:
 
     def proto(self, kind):
         if kind not in self.protos:
-            fr = nrbfw.read(TEMPLATES[kind])
+            src = TEMPLATES.get(kind) or pack_template(PACK_TEMPLATE_CLASS[kind])
+            fr = nrbfw.read(src)
             assert fr.libs == self.r.libs, "template library ids differ"
             # share class metadata with the base document (one class record per class)
             for o in fr.objects.values():
@@ -140,7 +174,7 @@ class MapBuilder:
                     o.cls = self.classes.setdefault(key, o.cls)
             fl = nrbf.resolve(fr, self.tlist_of(fr))
             tiles = [nrbf.resolve(fr, t) for t in nrbf.resolve(fr, fl.fields["_items"]).items[:fl.fields["_size"]]]
-            want = "Blur" if kind == "blur" else None
+            want = "Blur" if kind == "blur" else PACK_TEMPLATE_CLASS.get(kind)
             tile = next(t for t in tiles if want is None or
                         want in nrbf.resolve(fr, t.fields["_tileInfo"]).cls.name)
             self.protos[kind] = _Proto(fr, tile, _reach(fr, tile))
@@ -186,9 +220,9 @@ class MapBuilder:
         return self.r.objects.get(v.idref) if isinstance(v, Ref) else v
 
     def setf(self, ti, k, val):
-        """Set a field and its ArkenTilePresetBase+ mirror (subclasses carry both)."""
-        for key in (k, BASE + k):
-            if key in ti.fields:
+        """Set a field and its Parent+ mirrors (subclasses carry a copy per base class)."""
+        for key in [x for x in ti.fields if x == k or x.endswith("+" + k)]:
+            if True:
                 cur = self.F(ti, key)
                 if isinstance(cur, Obj) and "value__" in cur.fields: cur.fields["value__"] = val
                 elif isinstance(cur, Str): cur.val = val
@@ -250,10 +284,13 @@ class MapBuilder:
     # ---- public API: coordinates in grid squares, x right, y DOWN ------------
     def place(self, path, x, y, size=None, scale=None, rotation=0.0, light=None, flip=False,
               blocks=None, toggleable=False, hue=0.5, saturation=0.5, brightness=0.5, flipV=False,
-              terrain=False, z=None, level=0, ignore_time=False, keepout=None):
+              terrain=False, z=None, level=0, ignore_time=False, keepout=None, opacity=1.0, shadow=None):
         """An object (prop, furniture, door...) centred at (x, y). size = longest side in
         squares, or raw scale. blocks: None = asset default, or e.g. ["light","vision","movement"].
-        Doors: blocks=[...], toggleable=True -> opens/closes with a click in Arkenforge."""
+        Doors: blocks=[...], toggleable=True -> opens/closes with a click in Arkenforge.
+        shadow=True (or dict(opacity=, grow=, offset=)) adds the soft ground shadow Arkenforge's
+        own forest maps give trees, bushes and tents: a black, ~45% opaque copy ~1.25x larger on
+        the terrain layer, offset a little. Place ground textures before shadowed objects."""
         a, root, ti = self._new("object", path, x, y, terrain, z, level)
         w, h = a["px"]
         if scale is None:
@@ -267,16 +304,60 @@ class MapBuilder:
         self.setf(ti, "_hue", float(hue))
         self.setf(ti, "_saturation", float(saturation))
         self.setf(ti, "_brightness", float(brightness))
+        self.setf(ti, "_opacity", float(opacity))
         # footprint scatter() keeps clear of (trees must not grow out of tents). keepout:
         # None = the object's own radius, 0/False = none (rugs, decals, scattered clutter)
         rad = max(w, h) * scale / PX_PER_UNIT / UNITS_PER_SQUARE / 2
         k = rad * 0.85 if keepout is None else float(keepout or 0)
         if k > 0 and not terrain: self.keepout.append(("circle", (x, y), k))
         root._preview = dict(path=path, x=x, y=y, size_px=max(w, h) * scale, rot=rotation, flip=flip,
-                             bright=brightness, sat=saturation)
+                             bright=brightness, sat=saturation, opacity=opacity)
         self._light(ti, a, light)
         self._blocking(ti, a, blocks, toggleable)
+        if shadow:
+            o = dict(opacity=0.45, grow=1.25, offset=0.1); o.update(shadow if isinstance(shadow, dict) else {})
+            import math
+            ang = math.radians(135)   # down-left, a fixed "sun" so all shadows agree
+            self.place(path, x + o["offset"] * math.cos(ang), y + o["offset"] * math.sin(ang),
+                       scale=scale * o["grow"], rotation=rotation, flip=flip, flipV=flipV, light=False, blocks=[],
+                       brightness=0.0, opacity=o["opacity"], terrain=True, level=level, keepout=0)
         return root
+
+    def sound(self, path, x, y, radius=5.0, falloff=None, volume=1.0, level=0, hours=None):
+        """A sound zone (Arkenforge "ambience preset") centred at (x, y): full volume inside
+        `radius` squares, fading out to silence at `falloff` (default 2 x radius). path =
+        catalog path of the preset (find.py <terms> --kind sound). level may be a list: like
+        Arkenforge's own maps, put a zone on every level where it should be heard.
+        hours=(from, to) plays it only between those hours of the day.
+        Hidden from players (a GM-only marker), as in Arkenforge's own maps."""
+        a = sounds().get(path)
+        if a is None: raise KeyError(f"not a sound preset (see afmap.sounds()): {path}")
+        out = []
+        for lv in (level if isinstance(level, (list, tuple)) else [level]):
+            root = self._clone(self.proto("sound"))
+            ti = self.F(root, "_tileInfo")
+            for k in ("_name", "_tileName"): self.setf(ti, k, a["name"])
+            self.setf(ti, "_contentBasePath", a["content"])
+            pos = self.F(ti, "_position"); pos.fields["x"] = x * UNITS_PER_SQUARE; pos.fields["y"] = -y * UNITS_PER_SQUARE
+            self.setf(ti, "_radius", float(radius * UNITS_PER_SQUARE))
+            self.setf(ti, "_falloffRadius", float((falloff if falloff is not None else 2 * radius) * UNITS_PER_SQUARE))
+            self.setf(ti, "_volume", float(volume))
+            t0, t1 = (0.0, 1.0) if hours is None else (hours[0] / 24.0, hours[1] / 24.0)
+            self.setf(ti, "_activeTimeMin", float(t0)); self.setf(ti, "_activeTimeMax", float(t1))
+            self.setf(ti, "_hidden", True)
+            self.setf(ti, "_uID", len(self.tiles) + 1)
+            key = (int(lv), False)
+            z = self.layer_top.get(key, 0); self.layer_top[key] = z + 1
+            self.setf(ti, "_sortingOrder", int(z))
+            self.setf(ti, "_onTerrainLayer", False)
+            self.setf(ti, "_mapLevel", int(lv))
+            self.r.top[-1:-1] = [root]
+            self.tiles.append(root)
+            root._z = (int(lv), False, int(z))
+            root._preview = dict(sound=a["name"], x=x, y=y, r=radius, f=falloff if falloff is not None else 2 * radius,
+                                 size_px=0)
+            out.append(root)
+        return out[0] if len(out) == 1 else out
 
     def _set_points(self, ti, pts_units):
         """Replace a line's point list (SVector2 objects, units relative to its position)."""
@@ -439,7 +520,8 @@ class MapBuilder:
     # ---- natural scatter ----------------------------------------------------
     def scatter(self, assets, area, count=None, spacing=2.0, seed=1, size=None, size_jitter=0.25,
                 hue_jitter=0.03, sat_jitter=0.08, bright_jitter=0.08, rotate=True, flip=True,
-                avoid=(), clump=0.5, weights=None, terrain=False, level=0, solid=False, clearance=0.3):
+                avoid=(), clump=0.5, weights=None, terrain=False, level=0, solid=False, clearance=0.3,
+                shadow=None):
         """Scatter objects so they don't read as copies.
         assets: list of catalog paths (mixed variants). area: (x0,y0,x1,y1) squares or a
         polygon [(x,y),...]. spacing: minimum centre distance in squares (Poisson-disc), so
@@ -450,6 +532,7 @@ class MapBuilder:
         (objects, roads, rivers, walls) is avoided automatically, with `clearance` squares
         extra plus the scattered object's own radius - so place structures and paths FIRST,
         scatter after. solid=True makes the scattered objects keepouts for later scatters.
+        shadow: as place() - Arkenforge's own forest maps shadow most trees and bushes.
         Returns placed count."""
         import math, random
         rnd = random.Random(seed)
@@ -490,7 +573,7 @@ class MapBuilder:
                        rotation=rnd.uniform(0, 360) if rotate else 0.0,
                        flip=flip and rnd.random() < 0.5,
                        hue=j(hue_jitter), saturation=j(sat_jitter), brightness=j(bright_jitter),
-                       terrain=terrain, level=level, keepout=None if solid else 0)
+                       terrain=terrain, level=level, keepout=None if solid else 0, shadow=shadow)
         return len(pts)
 
     def _blocked(self, x, y, r):
@@ -572,6 +655,7 @@ class MapBuilder:
         ordered = [i for i in items if "rect" not in i]
         for i in [i for i in ordered if "poly" in i and i.get("terrain")]: draw_line(i)
         for i in ordered:
+            if "sound" in i: continue
             if "poly" in i:
                 if not i.get("terrain"): draw_line(i)
                 continue
@@ -581,11 +665,22 @@ class MapBuilder:
             k = side / max(t.size)
             im = t.resize((max(1, int(t.width * k)), max(1, int(t.height * k))))
             if i["flip"]: im = im.transpose(Image.FLIP_LEFT_RIGHT)
-            im = ImageEnhance.Brightness(im).enhance(1 + (i["bright"] - 0.5) * 1.2)
-            im = ImageEnhance.Color(im).enhance(1 + (i["sat"] - 0.5) * 2)
+            if i["bright"] < 0.02:      # a shadow copy: black silhouette
+                im = Image.merge("RGBA", (*Image.new("RGB", im.size, (0, 0, 0)).split(), im.getchannel("A")))
+            else:
+                im = ImageEnhance.Brightness(im).enhance(1 + (i["bright"] - 0.5) * 1.2)
+                im = ImageEnhance.Color(im).enhance(1 + (i["sat"] - 0.5) * 2)
+            if i.get("opacity", 1.0) < 1.0:
+                im.putalpha(im.getchannel("A").point(lambda v, k=i["opacity"]: int(v * k)))
             im = im.rotate(-i["rot"], expand=True)
             cx, cy = P(i["x"], i["y"])
             img.alpha_composite(im, (int(cx - im.width / 2), int(cy - im.height / 2)))
+        for i in [i for i in items if "sound" in i]:     # sound zones: GM-only rings
+            cx, cy = P(i["x"], i["y"])
+            for rr, a_ in ((i["r"], 200), (i["f"], 90)):
+                R_ = rr * px_per_square
+                d.ellipse([cx - R_, cy - R_, cx + R_, cy + R_], outline=(80, 160, 255, a_), width=2)
+            d.text((cx + 3, cy + 3), i["sound"], fill=(80, 160, 255, 255))
         img.convert("RGB").save(out)
         return out
 

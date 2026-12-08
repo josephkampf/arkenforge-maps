@@ -25,6 +25,12 @@ image.
 - **Scatter:** natural-looking trees, rocks and bushes that keep clear of buildings, paths and water.
 - **Map levels** with blur.
 - **Lighting:** time of day, ambient colour and light intensity, plus where the map opens.
+- **Sound zones:** any of your ambience presets (fire, creek, forest, tavern...), per level, with fall-off and hours.
+- **Soft shadows** under trees, bushes and tents, the way Arkenforge's own maps do it.
+
+It also learns from the professional maps that ship with your packs: `scripts/study.py`
+measures any map (density, sizes, colour variety, shadows, lights, sounds) and renders a
+preview, so new maps can match them. Those maps are only read from your own install.
 
 ## Requirements
 

@@ -68,7 +68,7 @@ def sheet(recs, out, cell=160, cols=8):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("terms", nargs="*")
-    ap.add_argument("--kind", choices=["object", "line", "texture", "animated"])
+    ap.add_argument("--kind", choices=["object", "line", "texture", "animated", "sound"])
     ap.add_argument("--pack")
     ap.add_argument("--hidden", action="store_true")
     ap.add_argument("--lit", action="store_true", help="only assets with a built-in light")

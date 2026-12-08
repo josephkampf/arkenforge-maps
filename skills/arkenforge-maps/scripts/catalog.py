@@ -59,6 +59,12 @@ def read_asset(rel):
     if not isinstance(root, nrbf.Obj):
         return {"path": rel, "error": "no root"}
     cls = root.cls.name
+    if cls == "ArkenAmbiencePresetMeta":      # a sound zone preset (.rwamb): MapBuilder.sound()
+        parts = rel.split("/")
+        ai = parts.index("AmbiencePresets") if "AmbiencePresets" in parts else 1
+        return {"path": rel, "kind": "sound", "content": rel[:-len(".rwmeta")] + ".rwamb",
+                "pack": parts[1] if parts[0] == "Packs" else "MyAssets",
+                "name": os.path.splitext(parts[-1])[0], "folder": "/".join(parts[ai + 1:-1])}
     if cls != "ArkenTileMeta":
         return {"path": rel, "class": cls, "skip": True}
 
@@ -122,7 +128,8 @@ def all_metas():
         for dp, dns, fns in os.walk(base):
             dns[:] = [d for d in dns if d not in ("Maps", "Autosave", "Temp")]
             for fn in fns:
-                if fn.endswith(".rwmeta") and os.path.exists(os.path.join(dp, fn[:-7] + ".rwfile")):
+                if fn.endswith(".rwmeta") and any(os.path.exists(os.path.join(dp, fn[:-7] + e))
+                                                  for e in (".rwfile", ".rwamb")):
                     yield os.path.relpath(os.path.join(dp, fn), DATA)
 
 

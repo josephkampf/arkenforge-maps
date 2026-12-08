@@ -34,6 +34,13 @@ def A(name, pack="Essentials"):
     sys.exit(f"fixture asset missing: {name!r} ({pack}) - run catalog.py build; Essentials pack required")
 
 
+def S(name, pack="Arkencore"):
+    import afmap
+    for k, r in afmap.sounds().items():
+        if r["name"] == name and r["pack"] == pack: return k
+    sys.exit(f"fixture sound preset missing: {name!r} ({pack}) - run catalog.py build")
+
+
 def build():
     import afmap
     os.makedirs(GEN, exist_ok=True)
@@ -109,6 +116,16 @@ def build():
     m.place(A("Campfire", "Arkencore"), 8, 6, size=1.2)
     m.curve(A("Stone paved road"), [(0, 6), (5, 5.5), (8, 6)], width=1.4)
     m.scatter([A("Tree (coniferous)"), A("Bush 2 (green)"), A("Rock (grey)")], (0, 0, 16, 12), spacing=2.2, seed=7, size=1.6)
+    F.append(m)
+
+    m = afmap.MapBuilder("Fixture 09 sounds shadows")      # sound zones (2 levels, time window) + soft shadows
+    m.ground(A("Grass (weedy)"), 0, 0, 14, 10)
+    m.place(A("Campfire", "Arkencore"), 4, 5, size=1.2)
+    m.sound(S("Campfire"), 4, 5, radius=3, falloff=7)
+    m.sound(S("Creek"), 10, 3, radius=2, falloff=4, volume=0.6, level=[0, 1])
+    m.sound(S("Forest sounds"), 7, 5, radius=8, falloff=12, volume=0.3, hours=(6, 20))
+    m.place(A("Tree (coniferous)"), 10, 7, size=4, shadow=True)
+    m.place(A("Bush 2 (green)"), 12, 8.5, size=1.5, shadow=True)
     F.append(m)
 
     for m in F:

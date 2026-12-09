@@ -241,6 +241,15 @@ class MapBuilder:
         pos = self.F(ti, "_position"); pos.fields["x"] = x * UNITS_PER_SQUARE; pos.fields["y"] = -y * UNITS_PER_SQUARE
         uid = len(self.tiles) + 1
         self.setf(ti, "_uID", uid)
+        an = self.F(ti, "_animation")
+        if an is not None:
+            A = a.get("anim")
+            for k, v in (A or {}).items():
+                if "_" + k in an.fields: an.fields["_" + k] = type(an.fields["_" + k])(v)
+            if not A: an.fields["_noOfFrames"] = 0.0
+            # stagger the start frame, as Arkenforge's own maps do, so a wood doesn't sway in step
+            n = int((A or {}).get("noOfFrames") or 0)
+            an.fields["_currentFrame"] = (uid * 7919 + int(x * 31) + int(y * 17)) % n if n else 0
         w, h = a["px"]
         root.fields["spriteWidth"] = float(max(w, h))
         root.fields["spriteRatio"] = float(w) / float(h)
@@ -318,9 +327,12 @@ class MapBuilder:
             o = dict(opacity=0.45, grow=1.25, offset=0.1); o.update(shadow if isinstance(shadow, dict) else {})
             import math
             ang = math.radians(135)   # down-left, a fixed "sun" so all shadows agree
-            self.place(path, x + o["offset"] * math.cos(ang), y + o["offset"] * math.sin(ang),
-                       scale=scale * o["grow"], rotation=rotation, flip=flip, flipV=flipV, light=False, blocks=[],
-                       brightness=0.0, opacity=o["opacity"], terrain=True, level=level, keepout=0)
+            sh = self.place(path, x + o["offset"] * math.cos(ang), y + o["offset"] * math.sin(ang),
+                            scale=scale * o["grow"], rotation=rotation, flip=flip, flipV=flipV, light=False, blocks=[],
+                            brightness=0.0, opacity=o["opacity"], terrain=True, level=level, keepout=0)
+            a1, a2 = self.F(ti, "_animation"), self.F(self.F(sh, "_tileInfo"), "_animation")
+            if a1 is not None and a2 is not None:     # an animated tree's shadow sways with it
+                a2.fields["_currentFrame"] = a1.fields["_currentFrame"]
         return root
 
     def sound(self, path, x, y, radius=5.0, falloff=None, volume=1.0, level=0, hours=None):

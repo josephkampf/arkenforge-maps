@@ -117,6 +117,12 @@ def read_asset(rel):
         bl = R(p0.fields.get("_blocking"))
         if isinstance(bl, nrbf.Obj) and bl.fields.get("_blockingEnabled"):
             rec["blocks"] = [k.lstrip("_") for k in ("_light", "_vision", "_sound", "_movement") if bl.fields.get(k)]
+        an = R(p0.fields.get("_animation"))
+        if isinstance(an, nrbf.Obj) and (an.fields.get("_noOfFrames") or 0) > 1:
+            # animated sprite sheet: a placed tile needs these or Arkenforge shows the whole
+            # sheet. _currentFrame is per tile (MapBuilder staggers it), so it isn't kept.
+            rec["anim"] = {k.lstrip("_"): v for k, v in an.fields.items()
+                           if k != "_currentFrame" and isinstance(v, (int, float, bool))}
         rec["sorting"] = p0.fields.get("_sortingOrder")
         rec["placement"] = val(p0.fields.get("_defaultPlacementType"))
     return rec

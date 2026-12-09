@@ -128,6 +128,13 @@ def build():
     m.place(A("Bush 2 (green)"), 12, 8.5, size=1.5, shadow=True)
     F.append(m)
 
+    m = afmap.MapBuilder("Fixture 10 animated")           # animated trees/bushes: frame count + staggered start
+    m.ground(A("Grass (weedy)"), 0, 0, 14, 10)
+    trees = [A(n) for n in ("Tree (decidious)", "Tree (sparse, green)", "Tree (flowers)")]
+    m.scatter(trees, (0, 0, 14, 10), spacing=3.2, seed=3, size=3.5, shadow=True)
+    m.place(A("Bush (thick)"), 2, 8, size=1.5, shadow=True)
+    F.append(m)
+
     for m in F:
         p = m.save(GEN)
         print("wrote", os.path.relpath(p, SKILL))

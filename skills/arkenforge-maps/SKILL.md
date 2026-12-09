@@ -1,7 +1,7 @@
 ---
 name: arkenforge-maps
 description: Build native, fully editable Arkenforge Master's Toolkit maps (.rwmap) from the user's own Arkenforge asset library — battlemaps, villages, camps, dungeons, caves, wilderness. Use when the user asks to create, generate, build, or lay out a map "in Arkenforge", an Arkenforge battlemap, or a map for their table TV that should use their Arkenforge packs; also to find/browse Arkenforge assets, or to add walls, doors, ground, trees, lighting, or levels to a generated map. Not for flat-image (UVTT) imports.
-version: 1.3.0
+version: 1.4.0
 license: MIT
 ---
 
@@ -171,9 +171,12 @@ m.preview("/tmp/p.png"); m.save()
   anything under `Textures/` through `ground()`, even if `_tileType` says otherwise.
 - **Doors** are objects; use a blocking door (e.g. Essentials "Door (wood)") in a gap left
   in the wall, `toggleable=True` (opens with a click — confirmed). Rotation is degrees.
-- **Avoid animated assets** (`kind == "animated"`, type 4) for now: clones don't carry their
-  frame count. Static equivalents exist for almost everything. (The pack maps do use the
-  animated trees and bushes; that is a known gap.)
+- **Animated assets** (swaying trees and bushes, animals, fires): `place()`/`scatter()` copy
+  the asset's frame count and speed from the catalog (`anim` in its record) and stagger
+  each tile's start frame, as Arkenforge's own maps do; a shadow sways with its tree. Use
+  the Essentials `Trees/Animated` trees and `Bush (thick)` for living woods. Not yet
+  verified in Arkenforge (fixture 10). Skip `kind == "animated"` assets with no `anim`
+  (animated water/lava textures, overlays): they store their frames differently.
 - **Time of day**: `_timeOfDay = hours/24`. Arkenforge's day runs early — evening glow ≈
   16:30–17:30, 19:00 already reads as midnight. Noon = 12.
 - **Levels**: just pass `level=`; each level gets its own fog data automatically. Use

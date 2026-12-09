@@ -27,6 +27,7 @@ image.
 - **Lighting:** time of day, ambient colour and light intensity, plus where the map opens.
 - **Sound zones:** any of your ambience presets (fire, creek, forest, tavern...), per level, with fall-off and hours.
 - **Soft shadows** under trees, bushes and tents, the way Arkenforge's own maps do it.
+- **Animated trees and bushes** that sway out of step with each other (animals and fires too).
 
 It also learns from the professional maps that ship with your packs: `scripts/study.py`
 measures any map (density, sizes, colour variety, shadows, lights, sounds) and renders a

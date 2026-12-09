@@ -293,13 +293,18 @@ class MapBuilder:
     # ---- public API: coordinates in grid squares, x right, y DOWN ------------
     def place(self, path, x, y, size=None, scale=None, rotation=0.0, light=None, flip=False,
               blocks=None, toggleable=False, hue=0.5, saturation=0.5, brightness=0.5, flipV=False,
-              terrain=False, z=None, level=0, ignore_time=False, keepout=None, opacity=1.0, shadow=None):
+              terrain=False, z=None, level=0, ignore_time=False, keepout=None, opacity=1.0, shadow=None, tint=None,
+              drop_shadow=None):
         """An object (prop, furniture, door...) centred at (x, y). size = longest side in
         squares, or raw scale. blocks: None = asset default, or e.g. ["light","vision","movement"].
         Doors: blocks=[...], toggleable=True -> opens/closes with a click in Arkenforge.
         shadow=True (or dict(opacity=, grow=, offset=)) adds the soft ground shadow Arkenforge's
         own forest maps give trees, bushes and tents: a black, ~45% opaque copy ~1.25x larger on
-        the terrain layer, offset a little. Place ground textures before shadowed objects."""
+        the terrain layer, offset a little. Place ground textures before shadowed objects.
+        tint=(r, g, b) multiplies the colours (1, 1, 1 = unchanged): e.g. to tell token groups
+        apart. drop_shadow=False turns off Arkenforge's own drop shadow (tokens have none).
+        Tokens are ordinary objects from Encyclopedia/Tokens: place them last, size 1 (Medium),
+        2 (Large), with blocks=[] and keepout=0."""
         a, root, ti = self._new("object", path, x, y, terrain, z, level)
         w, h = a["px"]
         if scale is None:
@@ -314,13 +319,16 @@ class MapBuilder:
         self.setf(ti, "_saturation", float(saturation))
         self.setf(ti, "_brightness", float(brightness))
         self.setf(ti, "_opacity", float(opacity))
+        if tint is not None:
+            tv = self.F(ti, "_tint"); tv.fields["x"], tv.fields["y"], tv.fields["z"] = (float(c) for c in tint)
+        if drop_shadow is not None: self.setf(ti, "_hasDropShadow", bool(drop_shadow))
         # footprint scatter() keeps clear of (trees must not grow out of tents). keepout:
         # None = the object's own radius, 0/False = none (rugs, decals, scattered clutter)
         rad = max(w, h) * scale / PX_PER_UNIT / UNITS_PER_SQUARE / 2
         k = rad * 0.85 if keepout is None else float(keepout or 0)
         if k > 0 and not terrain: self.keepout.append(("circle", (x, y), k))
         root._preview = dict(path=path, x=x, y=y, size_px=max(w, h) * scale, rot=rotation, flip=flip,
-                             bright=brightness, sat=saturation, opacity=opacity)
+                             bright=brightness, sat=saturation, opacity=opacity, tint=tint)
         self._light(ti, a, light)
         self._blocking(ti, a, blocks, toggleable)
         if shadow:
@@ -692,6 +700,9 @@ class MapBuilder:
             else:
                 im = ImageEnhance.Brightness(im).enhance(1 + (i["bright"] - 0.5) * 1.2)
                 im = ImageEnhance.Color(im).enhance(1 + (i["sat"] - 0.5) * 2)
+                if i.get("tint"):
+                    ch = [c.point(lambda v, k=k: int(v * k)) for c, k in zip(im.split()[:3], i["tint"])]
+                    im = Image.merge("RGBA", (*ch, im.getchannel("A")))
             if i.get("opacity", 1.0) < 1.0:
                 im.putalpha(im.getchannel("A").point(lambda v, k=i["opacity"]: int(v * k)))
             im = im.rotate(-i["rot"], expand=True)

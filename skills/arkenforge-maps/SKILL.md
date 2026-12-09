@@ -1,7 +1,7 @@
 ---
 name: arkenforge-maps
 description: Build native, fully editable Arkenforge Master's Toolkit maps (.rwmap) from the user's own Arkenforge asset library — battlemaps, villages, camps, dungeons, caves, wilderness. Use when the user asks to create, generate, build, or lay out a map "in Arkenforge", an Arkenforge battlemap, or a map for their table TV that should use their Arkenforge packs; also to find/browse Arkenforge assets, or to add walls, doors, ground, trees, lighting, or levels to a generated map. Not for flat-image (UVTT) imports.
-version: 1.4.0
+version: 1.5.0
 license: MIT
 ---
 
@@ -178,6 +178,13 @@ m.preview("/tmp/p.png"); m.save()
   Arkenforge (fixture 10). Use the Essentials `Trees/Animated` trees and `Bush (thick)`
   for living woods. Skip `kind == "animated"` assets with no `anim`
   (animated water/lava textures, overlays): they store their frames differently.
+- **Tokens** are ordinary objects from `Encyclopedia/Tokens` (pack portraits, or the user's own
+  under `MyAssets/Media/Encyclopedia/Tokens/<campaign>`); there is no separate token list.
+  Place them last: `place(tok, x, y, size=1 (Medium) / 2 (Large), drop_shadow=False,
+  light=False, blocks=[], keepout=0)`. To tell groups apart, sit each on a coloured ring placed
+  just before it (DPS Objects `1a-10foot-<colour>-circle-digObject`, size x1.22); a whole-token
+  `tint=` reads poorly on art that is already coloured. Use a named NPC's own token when the
+  campaign has one. Numbers and placement are the user's call: propose, then place.
 - **Time of day**: `_timeOfDay = hours/24`. Arkenforge's day runs early — evening glow ≈
   16:30–17:30, 19:00 already reads as midnight. Noon = 12.
 - **Levels**: just pass `level=`; each level gets its own fog data automatically. Use

@@ -109,6 +109,7 @@ m.scatter([tree1, tree2, ...], area, spacing=3, seed=4, size=2.5, avoid=[rects/p
 m.scatter(trees, area, spacing=4, size=5, shadow=True)               # soft ground shadows
 m.sound(S("Campfire"), x, y, radius=3, falloff=7)                     # sound zone (GM-only marker)
 m.blur(x0, y0, x1, y1, level=1)                                       # blur lower levels
+m.bring_to_front(tiles)   # e.g. m.tiles[n0:] - scatter big trees first so undergrowth avoids them, then lift the canopies
 m.time_of_day(12); m.ambient((r, g, b)); m.light_intensity(0.3)      # map lighting
 m.start_view(x, y)                                                    # where the map opens
 m.preview("/tmp/p.png"); m.save()

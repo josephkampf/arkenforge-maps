@@ -588,6 +588,16 @@ class MapBuilder:
                        terrain=terrain, level=level, keepout=None if solid else 0, shadow=shadow)
         return len(pts)
 
+    def bring_to_front(self, tiles):
+        """Redraw tiles on top of their layer, keeping their order: e.g. scatter big trees
+        first so undergrowth keeps clear of them, then bring the canopies above it."""
+        for t in sorted(tiles, key=lambda t: t._z[2]):
+            lv, ter, _ = t._z
+            z = self.layer_top.get((lv, ter), 0)
+            self.layer_top[(lv, ter)] = z + 1
+            self.setf(self.F(t, "_tileInfo"), "_sortingOrder", z)
+            t._z = (lv, ter, z)
+
     def _blocked(self, x, y, r):
         import math
         for kind, g, k in self.keepout:

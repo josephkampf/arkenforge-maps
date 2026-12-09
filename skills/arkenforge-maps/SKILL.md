@@ -173,9 +173,9 @@ m.preview("/tmp/p.png"); m.save()
   in the wall, `toggleable=True` (opens with a click — confirmed). Rotation is degrees.
 - **Animated assets** (swaying trees and bushes, animals, fires): `place()`/`scatter()` copy
   the asset's frame count and speed from the catalog (`anim` in its record) and stagger
-  each tile's start frame, as Arkenforge's own maps do; a shadow sways with its tree. Use
-  the Essentials `Trees/Animated` trees and `Bush (thick)` for living woods. Not yet
-  verified in Arkenforge (fixture 10). Skip `kind == "animated"` assets with no `anim`
+  each tile's start frame, as Arkenforge's own maps do; a shadow sways with its tree. Verified in
+  Arkenforge (fixture 10). Use the Essentials `Trees/Animated` trees and `Bush (thick)`
+  for living woods. Skip `kind == "animated"` assets with no `anim`
   (animated water/lava textures, overlays): they store their frames differently.
 - **Time of day**: `_timeOfDay = hours/24`. Arkenforge's day runs early — evening glow ≈
   16:30–17:30, 19:00 already reads as midnight. Noon = 12.

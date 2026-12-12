@@ -179,7 +179,7 @@ m.preview("/tmp/p.png"); m.save()
   Arkenforge (fixture 10). Use the Essentials `Trees/Animated` trees and `Bush (thick)`
   for living woods. Skip `kind == "animated"` assets with no `anim`
   (animated water/lava textures, overlays): they store their frames differently.
-- **Room labels and links**: `label(text, x, y, link=None, scale=2.0, hidden=True, level=0)`
+- **Room labels and links** (verified in Arkenforge): `label(text, x, y, link=None, scale=2.0, hidden=True, level=0)`
   places a text label (cloned from `templates/text-link.rwmap`). `link` is any URL, opened when
   the label is double-clicked in Arkenforge; `afmap.obsidian_link(note_path)` builds the
   `obsidian://open?vault=...&file=...` URL from a note on disk (the vault is the folder holding

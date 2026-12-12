@@ -47,7 +47,25 @@ TEMPLATES = {                      # kind -> map Arkenforge saved with exactly o
     "line":   os.path.join(paths.TEMPLATES, "line.rwmap"),       # ArkenTilePresetRepeatable
     "ground": os.path.join(paths.TEMPLATES, "ground.rwmap"),     # ArkenTilePresetTileable
     "blur":   os.path.join(paths.TEMPLATES, "blur.rwmap"),       # Level Test: campfire L0, tree L1, blur L1
+    "text":   os.path.join(paths.TEMPLATES, "text-link.rwmap"),  # one hidden label "1" with a Double Click link
 }
+
+
+def obsidian_link(note, vault_root=None):
+    """obsidian:// URL that opens `note` (a .md path on disk) in its vault. The vault is the
+    nearest folder above the note holding .obsidian/, unless vault_root is given."""
+    import urllib.parse
+    note = os.path.abspath(os.path.expanduser(note))
+    root = vault_root and os.path.abspath(os.path.expanduser(vault_root))
+    if root is None:
+        d = os.path.dirname(note)
+        while d != os.path.dirname(d) and not os.path.isdir(os.path.join(d, ".obsidian")): d = os.path.dirname(d)
+        if not os.path.isdir(os.path.join(d, ".obsidian")): raise ValueError(f"no Obsidian vault above {note}")
+        root = d
+    rel = os.path.relpath(note, root)
+    if rel.endswith(".md"): rel = rel[:-3]
+    return "obsidian://open?vault=%s&file=%s" % (urllib.parse.quote(os.path.basename(root)),
+                                                urllib.parse.quote(rel, safe=""))
 
 
 def pack_template(cls_part):
@@ -174,7 +192,7 @@ class MapBuilder:
                     o.cls = self.classes.setdefault(key, o.cls)
             fl = nrbf.resolve(fr, self.tlist_of(fr))
             tiles = [nrbf.resolve(fr, t) for t in nrbf.resolve(fr, fl.fields["_items"]).items[:fl.fields["_size"]]]
-            want = "Blur" if kind == "blur" else PACK_TEMPLATE_CLASS.get(kind)
+            want = {"blur": "Blur", "text": "ArkenTilePresetText"}.get(kind) or PACK_TEMPLATE_CLASS.get(kind)
             tile = next(t for t in tiles if want is None or
                         want in nrbf.resolve(fr, t.fields["_tileInfo"]).cls.name)
             self.protos[kind] = _Proto(fr, tile, _reach(fr, tile))
@@ -341,6 +359,37 @@ class MapBuilder:
             a1, a2 = self.F(ti, "_animation"), self.F(self.F(sh, "_tileInfo"), "_animation")
             if a1 is not None and a2 is not None:     # an animated tree's shadow sways with it
                 a2.fields["_currentFrame"] = a1.fields["_currentFrame"]
+        return root
+
+    def label(self, text, x, y, link=None, scale=2.0, hidden=True, level=0):
+        """A text label at (x, y), e.g. a room number. link = any URL (see obsidian_link()) that
+        opens when the label is double-clicked in Arkenforge. hidden=True (the default, as in
+        the user's own maps) shows it to the GM only. scale ~2 = a room number about a square tall."""
+        root = self._clone(self.proto("text"))
+        ti = self.F(root, "_tileInfo")
+        self.setf(ti, "_text", str(text))
+        self.setf(ti, "_name", "TEXT: " + str(text))
+        pos = self.F(ti, "_position"); pos.fields["x"] = x * UNITS_PER_SQUARE; pos.fields["y"] = -y * UNITS_PER_SQUARE
+        sc = self.F(ti, "_scale"); sc.fields["x"] = sc.fields["y"] = float(scale)
+        self.setf(ti, "_hidden", bool(hidden))
+        self.setf(ti, "_uID", len(self.tiles) + 1)
+        eff = self.F(ti, "_effectsNew"); arr = self.F(eff, "_items")
+        dc = self.R(arr.items[0]) if arr.items and arr.items[0] is not None else None
+        if link:
+            if dc is None: raise ValueError("text template has no Double Click effect")
+            self.R(dc.fields["_relativepath"]).val = str(link)
+            eff.fields["_size"] = 1
+        else:
+            arr.items = [None] * len(arr.items); eff.fields["_size"] = 0
+        key = (level, False)
+        z = self.layer_top.get(key, 0); self.layer_top[key] = z + 1
+        self.setf(ti, "_sortingOrder", int(z))
+        self.setf(ti, "_onTerrainLayer", False)
+        self.setf(ti, "_mapLevel", int(level))
+        self.r.top[-1:-1] = [root]
+        self.tiles.append(root)
+        root._z = (level, False, int(z))
+        root._preview = dict(text=str(text), x=x, y=y, scale=scale, link=bool(link), size_px=0)
         return root
 
     def sound(self, path, x, y, radius=5.0, falloff=None, volume=1.0, level=0, hours=None):
@@ -685,7 +734,7 @@ class MapBuilder:
         ordered = [i for i in items if "rect" not in i]
         for i in [i for i in ordered if "poly" in i and i.get("terrain")]: draw_line(i)
         for i in ordered:
-            if "sound" in i: continue
+            if "sound" in i or "text" in i: continue
             if "poly" in i:
                 if not i.get("terrain"): draw_line(i)
                 continue
@@ -714,6 +763,16 @@ class MapBuilder:
                 R_ = rr * px_per_square
                 d.ellipse([cx - R_, cy - R_, cx + R_, cy + R_], outline=(80, 160, 255, a_), width=2)
             d.text((cx + 3, cy + 3), i["sound"], fill=(80, 160, 255, 255))
+        from PIL import ImageFont
+        for i in [i for i in items if "text" in i]:      # labels (approximate size); linked ones underlined
+            hpx = max(8, int(i["scale"] * 0.45 * px_per_square))
+            try: font = ImageFont.load_default(size=hpx)
+            except TypeError: font = ImageFont.load_default()
+            cx, cy = P(i["x"], i["y"])
+            d.text((cx, cy), i["text"], fill=(255, 255, 255, 255), font=font, anchor="mm", stroke_width=2, stroke_fill=(0, 0, 0, 255))
+            if i["link"]:
+                bb = d.textbbox((cx, cy), i["text"], font=font, anchor="mm")
+                d.line([(bb[0], bb[3] + 2), (bb[2], bb[3] + 2)], fill=(120, 190, 255, 255), width=2)
         img.convert("RGB").save(out)
         return out
 

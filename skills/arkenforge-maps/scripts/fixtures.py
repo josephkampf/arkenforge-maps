@@ -135,6 +135,14 @@ def build():
     m.place(A("Bush (thick)"), 2, 8, size=1.5, shadow=True)
     F.append(m)
 
+    m = afmap.MapBuilder("Fixture 11 labels links")      # room-number labels: hidden + linked, visible, plain
+    m.ground(A("Grass (weedy)"), 0, 0, 12, 8)
+    m.label("1", 3, 3, link="obsidian://open?vault=Example&file=Rooms%2F1%20Gatehouse")
+    m.label("2A", 8, 3, link="https://example.com/rooms/2a", level=0)
+    m.label("3", 3, 6, hidden=False)                      # players can see this one; no link
+    m.label("4", 8, 6, link="https://example.com/rooms/4", level=1)
+    F.append(m)
+
     for m in F:
         p = m.save(GEN)
         print("wrote", os.path.relpath(p, SKILL))

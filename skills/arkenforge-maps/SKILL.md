@@ -1,7 +1,7 @@
 ---
 name: arkenforge-maps
 description: Build native, fully editable Arkenforge Master's Toolkit maps (.rwmap) from the user's own Arkenforge asset library — battlemaps, villages, camps, dungeons, caves, wilderness. Use when the user asks to create, generate, build, or lay out a map "in Arkenforge", an Arkenforge battlemap, or a map for their table TV that should use their Arkenforge packs; also to find/browse Arkenforge assets, or to add walls, doors, ground, trees, lighting, or levels to a generated map. Not for flat-image (UVTT) imports.
-version: 1.5.0
+version: 1.6.0
 license: MIT
 ---
 
@@ -110,6 +110,7 @@ m.scatter(trees, area, spacing=4, size=5, shadow=True)               # soft grou
 m.sound(S("Campfire"), x, y, radius=3, falloff=7)                     # sound zone (GM-only marker)
 m.blur(x0, y0, x1, y1, level=1)                                       # blur lower levels
 m.bring_to_front(tiles)   # e.g. m.tiles[n0:] - scatter big trees first so undergrowth avoids them, then lift the canopies
+m.label("1", x, y, link=afmap.obsidian_link("~/vault/Rooms/1 Gatehouse.md"))  # GM-only room number; double-click opens the note
 m.time_of_day(12); m.ambient((r, g, b)); m.light_intensity(0.3)      # map lighting
 m.start_view(x, y)                                                    # where the map opens
 m.preview("/tmp/p.png"); m.save()
@@ -178,6 +179,13 @@ m.preview("/tmp/p.png"); m.save()
   Arkenforge (fixture 10). Use the Essentials `Trees/Animated` trees and `Bush (thick)`
   for living woods. Skip `kind == "animated"` assets with no `anim`
   (animated water/lava textures, overlays): they store their frames differently.
+- **Room labels and links**: `label(text, x, y, link=None, scale=2.0, hidden=True, level=0)`
+  places a text label (cloned from `templates/text-link.rwmap`). `link` is any URL, opened when
+  the label is double-clicked in Arkenforge; `afmap.obsidian_link(note_path)` builds the
+  `obsidian://open?vault=...&file=...` URL from a note on disk (the vault is the folder holding
+  `.obsidian/`). Number labels to match the rooms or areas they mark and link each to its note,
+  as GM-prepped maps commonly do. Labels are hidden from players by default.
+  Ask which vault folder holds the room notes; never guess a note that doesn't exist.
 - **Tokens** are ordinary objects from `Encyclopedia/Tokens` (pack portraits, or the user's own
   under `MyAssets/Media/Encyclopedia/Tokens/<campaign>`); there is no separate token list.
   Place them last: `place(tok, x, y, size=1 (Medium) / 2 (Large), drop_shadow=False,

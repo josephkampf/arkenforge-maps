@@ -75,6 +75,7 @@ def classify(t, cat, byname):
     if "Ambience" in t["cls"]: return "sound"
     if "Blur" in t["cls"]: return "blur"
     if "Video" in t["cls"]: return "video"
+    if "Text" in t["cls"]: return "label"
     n = t.get("_tileName")
     if t.get("_tilePack") == "MastersToolkit":
         return {"Barrier": "barrier", "Light Source": "light-only", "Colour": "colour"}.get(n, "builtin")
